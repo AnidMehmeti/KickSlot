@@ -1,4 +1,7 @@
-const euros = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const euros = new Intl.NumberFormat('en-IE', {
+  style: 'currency',
+  currency: 'EUR',
+});
 
 export class AdminBookingView {
   constructor(root) {
@@ -18,8 +21,8 @@ export class AdminBookingView {
       this.list.append(empty);
     }
     for (const booking of bookings) {
-      const pitch = pitches.find(item => item.id === booking.pitchId);
-      const player = accounts.find(item => item.id === booking.playerId);
+      const pitch = pitches.find((item) => item.id === booking.pitchId);
+      const player = accounts.find((item) => item.id === booking.playerId);
       const row = document.createElement('li');
       const details = document.createElement('p');
       details.textContent = `${pitch?.name ?? booking.pitchId} · ${player?.name ?? booking.playerId} · ${booking.start.replace('T', ' ')}–${booking.end.slice(11)} · ${euros.format(booking.totalCents / 100)} · ${booking.stateName}`;
@@ -28,11 +31,13 @@ export class AdminBookingView {
         const confirm = document.createElement('button');
         confirm.type = 'button';
         confirm.textContent = 'Confirm';
-        confirm.onclick = () => this.run(() => onConfirm(booking.id), 'Booking confirmed.');
+        confirm.onclick = () =>
+          this.run(() => onConfirm(booking.id), 'Booking confirmed.');
         const reject = document.createElement('button');
         reject.type = 'button';
         reject.textContent = 'Reject';
-        reject.onclick = () => this.run(() => onReject(booking.id), 'Booking rejected.');
+        reject.onclick = () =>
+          this.run(() => onReject(booking.id), 'Booking rejected.');
         row.append(confirm, reject);
       }
       this.list.append(row);

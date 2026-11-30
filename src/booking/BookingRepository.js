@@ -8,12 +8,12 @@ export class BookingRepository {
 
   all() {
     const records = JSON.parse(this.storage.getItem(this.key) ?? '[]');
-    return records.map(record => Booking.fromJSON(record));
+    return records.map((record) => Booking.fromJSON(record));
   }
 
   save(booking) {
     const bookings = this.all();
-    const index = bookings.findIndex(item => item.id === booking.id);
+    const index = bookings.findIndex((item) => item.id === booking.id);
     if (index === -1) bookings.push(booking);
     else bookings[index] = booking;
 

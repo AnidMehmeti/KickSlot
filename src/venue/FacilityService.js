@@ -7,18 +7,24 @@ export class FacilityService {
     this.bookings = bookings;
   }
 
-  getVenue(id) { return this.venues.find(id); }
-  getPitch(id) { return this.pitches.find(id); }
+  getVenue(id) {
+    return this.venues.find(id);
+  }
+  getPitch(id) {
+    return this.pitches.find(id);
+  }
 
   getManagedVenues(admin) {
     this.#requireAdmin(admin);
-    return this.venues.all().filter(venue => venue.adminId === admin.id);
+    return this.venues.all().filter((venue) => venue.adminId === admin.id);
   }
 
   createVenue(admin, details) {
     this.#requireAdmin(admin);
     const venue = new Venue({
-      id: crypto.randomUUID(), name: details.name, address: details.address,
+      id: crypto.randomUUID(),
+      name: details.name,
+      address: details.address,
       adminId: admin.id,
     });
     this.venues.save(venue);
@@ -29,7 +35,8 @@ export class FacilityService {
     const pitch = this.getPitch(id);
     const venue = this.getVenue(pitch.venueId);
     this.#requireOwner(admin, venue);
-    if (!venue.active) throw new Error('Cannot reactivate a pitch in an inactive venue.');
+    if (!venue.active)
+      throw new Error('Cannot reactivate a pitch in an inactive venue.');
     pitch.reactivate();
     this.pitches.save(pitch);
     return pitch;
@@ -48,7 +55,7 @@ export class FacilityService {
   deletePitch(admin, id) {
     const pitch = this.getPitch(id);
     this.#requireOwner(admin, this.getVenue(pitch.venueId));
-    if (this.bookings.all().some(booking => booking.pitchId === id)) {
+    if (this.bookings.all().some((booking) => booking.pitchId === id)) {
       throw new Error('This pitch has booking history. Deactivate it instead.');
     }
     this.pitches.remove(id);
@@ -57,13 +64,18 @@ export class FacilityService {
   updateVenue(admin, id, details) {
     const existing = this.getVenue(id);
     this.#requireOwner(admin, existing);
-    const venue = new Venue({ ...existing.toJSON(), name: details.name, address: details.address });
+    const venue = new Venue({
+      ...existing.toJSON(),
+      name: details.name,
+      address: details.address,
+    });
     this.venues.save(venue);
     return venue;
   }
 
   deactivate(admin, type, id) {
-    if (type !== 'venue' && type !== 'pitch') throw new Error('Choose a venue or pitch.');
+    if (type !== 'venue' && type !== 'pitch')
+      throw new Error('Choose a venue or pitch.');
     const target = type === 'venue' ? this.getVenue(id) : this.getPitch(id);
     const venue = type === 'venue' ? target : this.getVenue(target.venueId);
     this.#requireOwner(admin, venue);
@@ -78,8 +90,10 @@ export class FacilityService {
   }
 
   #saveVenueAndPitches(venue, originalVenue) {
-    const changed = new Map(venue.pitches.map(pitch => [pitch.id, pitch]));
-    const pitches = this.pitches.all().map(pitch => changed.get(pitch.id) ?? pitch);
+    const changed = new Map(venue.pitches.map((pitch) => [pitch.id, pitch]));
+    const pitches = this.pitches
+      .all()
+      .map((pitch) => changed.get(pitch.id) ?? pitch);
     this.venues.save(venue);
     try {
       this.pitches.saveAll(pitches);
@@ -91,13 +105,18 @@ export class FacilityService {
   }
 
   #requireAdmin(admin) {
-    if (admin?.role !== 'admin' || typeof admin.id !== 'string' || !admin.id.trim()) {
+    if (
+      admin?.role !== 'admin' ||
+      typeof admin.id !== 'string' ||
+      !admin.id.trim()
+    ) {
       throw new Error('This action requires a current admin account.');
     }
   }
 
   #requireOwner(admin, venue) {
     this.#requireAdmin(admin);
-    if (venue.adminId !== admin.id) throw new Error('You do not manage this venue.');
+    if (venue.adminId !== admin.id)
+      throw new Error('You do not manage this venue.');
   }
 }

@@ -53,7 +53,7 @@ export class PitchService {
   addPitch(admin, fields) {
     this.#allowed(admin, fields.venueId);
     const pitch = sameEveryDay({ ...fields, active: true });
-    if (this.repository.all().some(existing => existing.id === pitch.id)) {
+    if (this.repository.all().some((existing) => existing.id === pitch.id)) {
       throw new Error('A pitch with this ID already exists.');
     }
     this.repository.save(pitch);

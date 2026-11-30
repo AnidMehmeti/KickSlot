@@ -15,7 +15,7 @@ import { VenueView } from './src/venue/VenueView.js';
 import { seedFacilities } from './src/seedFacilities.js';
 
 function startApp() {
-  const field = id => document.getElementById(id);
+  const field = (id) => document.getElementById(id);
   const pitches = new PitchRepository(localStorage);
   const venues = new VenueRepository(localStorage, pitches);
   seedFacilities(localStorage, venues, pitches);
@@ -33,13 +33,16 @@ function startApp() {
   const controller = new BookingController(service, session, refresh);
   let selectedVenueId = '';
 
-  field('actor').replaceChildren(...session.all().map(account => new Option(account.name, account.id)));
+  field('actor').replaceChildren(
+    ...session.all().map((account) => new Option(account.name, account.id)),
+  );
   field('actor').value = session.current().id;
   field('actor').onchange = () => {
     try {
       session.select(field('actor').value);
       selectedVenueId = '';
-      for (const view of [playerView, adminView, pitchForm, venueView]) view.status.textContent = '';
+      for (const view of [playerView, adminView, pitchForm, venueView])
+        view.status.textContent = '';
       refresh();
     } catch (error) {
       field('actor').value = session.current().id;
@@ -48,8 +51,11 @@ function startApp() {
   };
 
   function changeFacility(action) {
-    try { return action(); }
-    finally { refresh(); }
+    try {
+      return action();
+    } finally {
+      refresh();
+    }
   }
 
   function refresh() {
@@ -63,12 +69,19 @@ function startApp() {
     field('admin').hidden = isPlayer;
     if (isPlayer) {
       playerView.render({
-        venues: allVenues.filter(venue => venue.active),
-        pitches: allPitches.filter(pitch => pitch.active && allVenues.some(venue => venue.id === pitch.venueId && venue.active)),
+        venues: allVenues.filter((venue) => venue.active),
+        pitches: allPitches.filter(
+          (pitch) =>
+            pitch.active &&
+            allVenues.some(
+              (venue) => venue.id === pitch.venueId && venue.active,
+            ),
+        ),
         allPitches,
         bookings: service.getUpcomingBookings(actor),
-        onRequest: (pitchId, start, end) => controller.request(pitchId, start, end),
-        onCancel: id => controller.cancel(id),
+        onRequest: (pitchId, start, end) =>
+          controller.request(pitchId, start, end),
+        onCancel: (id) => controller.cancel(id),
       });
       inbox.render({ messages: notifier.forUser(actor.id) });
       return;
@@ -78,47 +91,71 @@ function startApp() {
       bookings: service.getManagedBookings(actor),
       pitches: allPitches,
       accounts: session.all(),
-      onConfirm: id => controller.confirm(id),
-      onReject: id => controller.reject(id),
+      onConfirm: (id) => controller.confirm(id),
+      onReject: (id) => controller.reject(id),
     });
     const managedVenues = facilities.getManagedVenues(actor);
-    if (!managedVenues.some(venue => venue.id === selectedVenueId)) {
+    if (!managedVenues.some((venue) => venue.id === selectedVenueId)) {
       selectedVenueId = managedVenues[0]?.id ?? '';
     }
-    const venue = managedVenues.find(item => item.id === selectedVenueId);
+    const venue = managedVenues.find((item) => item.id === selectedVenueId);
     venueView.render({
       venues: managedVenues,
       selectedId: selectedVenueId,
-      onCreate: details => changeFacility(() => {
-        const created = facilities.createVenue(session.current(), details);
-        selectedVenueId = created.id;
-        pitchForm.form.reset();
-        pitchForm.status.textContent = '';
-      }),
+      onCreate: (details) =>
+        changeFacility(() => {
+          const created = facilities.createVenue(session.current(), details);
+          selectedVenueId = created.id;
+          pitchForm.form.reset();
+          pitchForm.status.textContent = '';
+        }),
       onSelect(id) {
         selectedVenueId = id;
         venueView.status.textContent = '';
         pitchForm.status.textContent = '';
         refresh();
       },
-      onUpdate: (id, details) => changeFacility(() => facilities.updateVenue(session.current(), id, details)),
-      onDeactivate: (type, id) => changeFacility(() => facilities.deactivate(session.current(), type, id)),
-      onReactivateVenue: id => changeFacility(() => facilities.reactivateVenue(session.current(), id)),
-      onReactivatePitch: id => changeFacility(() => facilities.reactivatePitch(session.current(), id)),
-      onDeletePitch: id => changeFacility(() => facilities.deletePitch(session.current(), id)),
+      onUpdate: (id, details) =>
+        changeFacility(() =>
+          facilities.updateVenue(session.current(), id, details),
+        ),
+      onDeactivate: (type, id) =>
+        changeFacility(() =>
+          facilities.deactivate(session.current(), type, id),
+        ),
+      onReactivateVenue: (id) =>
+        changeFacility(() => facilities.reactivateVenue(session.current(), id)),
+      onReactivatePitch: (id) =>
+        changeFacility(() => facilities.reactivatePitch(session.current(), id)),
+      onDeletePitch: (id) =>
+        changeFacility(() => facilities.deletePitch(session.current(), id)),
     });
     field('pitch-form').hidden = !venue?.active;
     pitchForm.render({
       pitches: venue?.pitches ?? [],
-      onCreate: details => changeFacility(() => pitchService.addPitch(session.current(), { ...details, venueId: selectedVenueId })),
-      onUpdate: (id, details) => changeFacility(() => pitchService.updatePitch(session.current(), id, details)),
+      onCreate: (details) =>
+        changeFacility(() =>
+          pitchService.addPitch(session.current(), {
+            ...details,
+            venueId: selectedVenueId,
+          }),
+        ),
+      onUpdate: (id, details) =>
+        changeFacility(() =>
+          pitchService.updatePitch(session.current(), id, details),
+        ),
     });
   }
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const day = [tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate()]
-    .map(part => String(part).padStart(2, '0')).join('-');
+  const day = [
+    tomorrow.getFullYear(),
+    tomorrow.getMonth() + 1,
+    tomorrow.getDate(),
+  ]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
   playerView.form.elements.start.value = day + 'T18:00';
   playerView.form.elements.end.value = day + 'T19:30';
   refresh();
@@ -127,5 +164,6 @@ function startApp() {
 try {
   startApp();
 } catch (error) {
-  document.getElementById('app-result').textContent = `Unable to load KickSlot. ${error.message}`;
+  document.getElementById('app-result').textContent =
+    `Unable to load KickSlot. ${error.message}`;
 }
