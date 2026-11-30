@@ -3,62 +3,45 @@ title KickSlot - cancel booking
 autonumber
 hide footbox
 
-actor Player as Actor
-boundary PlayerView as View
+actor Player
 control BookingController as Controller
 control BookingService as Service
 database BookingRepository as Repo
 entity Booking
 participant "Current BookingState" as State
-participant InAppNotifier as Sender
+participant InAppNotifier as Notifier
 
-Actor -> View : click Cancel
-View -> Controller : cancel(bookingId)\nvia onCancel callback
-note over Controller : Gets player from session.current().
+Player -> Controller : cancel(bookingId)
+note over Controller : UI callback; actor comes from DemoSession.
 Controller -> Service : cancelBooking(player, bookingId)
 
+note over Service : Requires player role.
+Service -> Repo : all()
+
 note over Service
-  Requires player role before reading bookings.
-  Missing booking ID raises an error.
+  Finds the booking and checks player ownership.
+  Authorization errors stop the operation.
 end note
 
-Service -> Repo : all()
-Repo --> Service : restored Booking objects
-note over Service : Finds the booking by ID.
-Service -> Booking : belongsTo(player)
-Booking --> Service : owner check
+Service -> Booking : cancel(now)
+Booking -> State : cancel(now, start)
 
-alt booking belongs to another player
-  Service --> Controller : throw ownership error
-else authorized
-  Service -> Booking : cancel(now)
-  Booking -> State : cancel(now, start)
+note over Booking, State
+  Pending / Confirmed can cancel strictly before start.
+  Invalid transitions raise an error before saving.
+end note
 
-  alt state is final or now >= start
-    State --> Booking : throw transition error
-    Booking --> Service : propagate error
-    Service --> Controller : propagate error
-  else legal transition
-    State --> Booking : new CancelledState
-    note over Booking : Assigns the returned State.
-    Service -> Repo : save(booking)
-    Service -> Sender : send(booking.playerId, message)
+State --> Booking : new CancelledState
+Service -> Repo : save(booking)
+Service -> Notifier : send(booking.playerId, message)
+Service --> Controller : updated booking
 
-    note over Service, Sender
-      Message uses booking date as DD-MM-YYYY.
-      If sending fails, the service raises an error;
-      the booking change remains saved.
-    end note
+note over Controller
+  Finally invokes main.js refresh().
+  The view displays the result or error.
+end note
 
-    Service --> Controller : updated booking or notification error
-  end
-end
-
-ref over View, Controller
-  Controller.run() finally calls main.js refresh().
-  main.js reloads bookings and inbox data, then renders.
-end ref
-
-Controller --> View : return booking or propagate error
-View --> Actor : success message or readable error
+legend bottom
+  Successful flow is shown. Notification failure is reported after saving.
+endlegend
 @enduml

@@ -3,70 +3,47 @@ title KickSlot - confirm booking
 autonumber
 hide footbox
 
-actor Administrator as Actor
-boundary AdminBookingView as View
+actor Administrator
 control BookingController as Controller
 control BookingService as Service
 database BookingRepository as Repo
-participant FacilityService as Facilities
 entity Booking
 participant "Current BookingState" as State
-participant InAppNotifier as Sender
+participant InAppNotifier as Notifier
 
-Actor -> View : click Confirm
-View -> Controller : confirm(bookingId)\nvia onConfirm callback
-note over Controller : Gets admin from session.current().
+Administrator -> Controller : confirm(bookingId)
+note over Controller : UI callback; actor comes from DemoSession.
 Controller -> Service : confirmBooking(admin, bookingId)
 
-note over Service
-  Requires admin role before reading bookings.
-  Missing booking ID raises an error.
-end note
-
+note over Service : Requires admin role.
 Service -> Repo : all()
-Repo --> Service : restored Booking objects
-note over Service : Finds the booking by ID.
-Service -> Facilities : getPitch(booking.pitchId)
-Facilities --> Service : pitch
-Service -> Facilities : getVenue(pitch.venueId)
-Facilities --> Service : venue
-
-alt venue.adminId differs from admin.id
-  Service --> Controller : throw ownership error
-else authorized
-  Service -> Booking : confirm(now)
-  Booking -> State : confirm(now, start)
-
-  alt state is not Pending or now >= start
-    State --> Booking : throw transition error
-    Booking --> Service : propagate error
-    Service --> Controller : propagate error
-  else legal transition
-    State --> Booking : new ConfirmedState
-    note over Booking : Assigns the returned State.
-    Service -> Repo : save(booking)
-    Service -> Sender : send(booking.playerId, message)
-
-    note over Service, Sender
-      Message uses booking date as DD-MM-YYYY.
-      If sending fails, the service raises an error;
-      the booking change remains saved.
-    end note
-
-    Service --> Controller : updated booking or notification error
-  end
-end
 
 note over Service
-  Pending already reserves its interval.
-  Confirmation preserves its quoted price.
+  Finds the booking and checks venue ownership.
+  Authorization errors stop the operation.
 end note
 
-ref over View, Controller
-  Controller.run() finally calls main.js refresh().
-  main.js reloads bookings and inbox data, then renders.
-end ref
+Service -> Booking : confirm(now)
+Booking -> State : confirm(now, start)
 
-Controller --> View : return booking or propagate error
-View --> Actor : success message or readable error
+note over Booking, State
+  Only Pending can confirm strictly before start.
+  Invalid transitions raise an error before saving.
+end note
+
+State --> Booking : new ConfirmedState
+Service -> Repo : save(booking)
+Service -> Notifier : send(booking.playerId, message)
+Service --> Controller : updated booking
+
+note over Controller
+  Finally invokes main.js refresh().
+  The view displays the result or error.
+end note
+
+note over Service : The Pending booking already reserves its interval.
+
+legend bottom
+  Successful flow is shown. Notification failure is reported after saving.
+endlegend
 @enduml

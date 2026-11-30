@@ -3,65 +3,45 @@ title KickSlot - reject booking
 autonumber
 hide footbox
 
-actor Administrator as Actor
-boundary AdminBookingView as View
+actor Administrator
 control BookingController as Controller
 control BookingService as Service
 database BookingRepository as Repo
-participant FacilityService as Facilities
 entity Booking
 participant "Current BookingState" as State
-participant InAppNotifier as Sender
+participant InAppNotifier as Notifier
 
-Actor -> View : click Reject
-View -> Controller : reject(bookingId)\nvia onReject callback
-note over Controller : Gets admin from session.current().
+Administrator -> Controller : reject(bookingId)
+note over Controller : UI callback; actor comes from DemoSession.
 Controller -> Service : rejectBooking(admin, bookingId)
 
+note over Service : Requires admin role.
+Service -> Repo : all()
+
 note over Service
-  Requires admin role before reading bookings.
-  Missing booking ID raises an error.
+  Finds the booking and checks venue ownership.
+  Authorization errors stop the operation.
 end note
 
-Service -> Repo : all()
-Repo --> Service : restored Booking objects
-note over Service : Finds the booking by ID.
-Service -> Facilities : getPitch(booking.pitchId)
-Facilities --> Service : pitch
-Service -> Facilities : getVenue(pitch.venueId)
-Facilities --> Service : venue
+Service -> Booking : reject()
+Booking -> State : reject()
 
-alt venue.adminId differs from admin.id
-  Service --> Controller : throw ownership error
-else authorized
-  Service -> Booking : reject()
-  Booking -> State : reject()
+note over Booking, State
+  Only Pending can reject.
+  Invalid transitions raise an error before saving.
+end note
 
-  alt state is not Pending
-    State --> Booking : throw transition error
-    Booking --> Service : propagate error
-    Service --> Controller : propagate error
-  else legal transition
-    State --> Booking : new RejectedState
-    note over Booking : Assigns the returned State.
-    Service -> Repo : save(booking)
-    Service -> Sender : send(booking.playerId, message)
+State --> Booking : new RejectedState
+Service -> Repo : save(booking)
+Service -> Notifier : send(booking.playerId, message)
+Service --> Controller : updated booking
 
-    note over Service, Sender
-      Message uses booking date as DD-MM-YYYY.
-      If sending fails, the service raises an error;
-      the booking change remains saved.
-    end note
+note over Controller
+  Finally invokes main.js refresh().
+  The view displays the result or error.
+end note
 
-    Service --> Controller : updated booking or notification error
-  end
-end
-
-ref over View, Controller
-  Controller.run() finally calls main.js refresh().
-  main.js reloads bookings and inbox data, then renders.
-end ref
-
-Controller --> View : return booking or propagate error
-View --> Actor : success message or readable error
+legend bottom
+  Successful flow is shown. Notification failure is reported after saving.
+endlegend
 @enduml

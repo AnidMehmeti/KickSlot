@@ -4,62 +4,49 @@ autonumber
 hide footbox
 
 actor Player
-boundary PlayerView as View
 control BookingController as Controller
 control BookingService as Service
-participant FacilityService as Facilities
 entity Pitch
 database BookingRepository as Repo
-entity Booking
+entity "newBooking: Booking" as Booking
 
-Player -> View : select venue, pitch, start and end; submit
-note over View : Venue selection filters pitch choices.
-View -> Controller : request(pitchId, start, end)\nvia onRequest callback
-note over Controller : Gets player from session.current().
+Player -> Controller : request(pitchId, start, end)
+note over Controller : UI callback; player comes from DemoSession.
 Controller -> Service : createBooking(player, pitchId, start, end)
 
 note over Service
-  Checks player role, clock(), future start,
-  later end and same-day interval.
-  Invalid input raises an error before saving.
+  Validates player role and time interval.
+  Uses FacilityService to check venue and pitch activity.
+  Invalid input stops the request.
 end note
 
-Service -> Facilities : getPitch(pitchId)
-Facilities --> Service : pitch
-Service -> Facilities : getVenue(pitch.venueId)
-Facilities --> Service : venue
-note over Service : Checks both active flags.
 Service -> Pitch : isOpenDuring(start, end)
-Pitch --> Service : open / closed
-note over Service : A closed interval raises an error.
+
+break pitch is closed
+  Service --> Controller : error; nothing saved
+end
+
 Service -> Repo : all()
-Repo --> Service : restored Booking objects
+note over Service : Checks blocking states and overlapping intervals.
 
-loop Until a conflicting booking is found
-  note over Service : Only checks bookings with this pitchId.
-  Service -> Booking : blocksAvailability()
-  opt booking blocks availability
-    Service -> Booking : overlaps(start, end)
-  end
-end
-
-alt conflicting booking
-  Service --> Controller : throw conflict error
-else slot free
+alt interval has no conflict
   Service -> Pitch : calculatePrice(start, end)
-  Pitch --> Service : totalCents (or throw for missing tier)
-  create participant "newBooking: Booking" as NewBooking
-  Service -> NewBooking : new Booking({id, playerId, pitchId,\nstart, end, createdAt, totalCents})
-  note right of NewBooking : Initial state is Pending.
-  Service -> Repo : save(newBooking)
-  Service --> Controller : newBooking
+  Pitch --> Service : quoted cents
+
+  create Booking
+  Service -> Booking : new Booking(details)
+  note over Booking : Starts Pending and keeps the quoted price.
+
+  Service -> Repo : save(booking)
+  Service --> Controller : booking
+else blocking booking overlaps
+  Service --> Controller : error; nothing saved
 end
 
-ref over View, Controller
-  Controller.run() finally calls main.js refresh().
-  main.js reloads data and renders the current screen.
-end ref
+note over Pitch : A missing applicable pricing tier raises an error.
 
-Controller --> View : return booking or propagate error
-View --> Player : success message or readable error
+note over Controller
+  Finally invokes main.js refresh().
+  The view displays the result or error.
+end note
 @enduml

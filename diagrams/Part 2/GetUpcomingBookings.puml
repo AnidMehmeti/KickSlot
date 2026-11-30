@@ -5,54 +5,27 @@ hide footbox
 
 actor Player
 participant "main.js" as App
-participant DemoSession as Session
 control BookingService as Service
 database BookingRepository as Repo
 entity Booking
 boundary PlayerView as View
 
-Player -> App : open app or change demo account
-
-opt changing account
-  App -> Session : select(accountId)
-end
-
-App -> App : refresh()
-App -> Session : current()
-Session --> App : player account
-
-note over App
-  Loads pitches and venues.
-  Builds the active choices for the player form.
-end note
+Player -> App : open player screen
+note over App : refresh() obtains the current player from DemoSession.
 
 App -> Service : getUpcomingBookings(player)
-note over Service : Requires player role and reads clock().
 Service -> Repo : all()
-
-note right of Repo
-  Reads JSON from localStorage.
-  Booking.fromJSON(record) restores
-  each object's State.
-end note
-
-Repo --> Service : Booking objects
+Repo --> Service : restored bookings
 
 loop each booking
   Service -> Booking : belongsTo(player)
-  opt owned booking starts after now
+
+  opt owned booking starts in the future
     Service -> Booking : blocksAvailability()
-    Booking --> Service : true for Pending / Confirmed
   end
 end
 
-note over Service : Sorts matching bookings by start.
-Service --> App : upcoming bookings
-App -> View : render({venues, pitches, allPitches,\nbookings, onRequest, onCancel})
-View --> Player : dates, quoted prices, states and cancel buttons\nor empty-list message
-
-note over App, View
-  main.js performs this query and rendering.
-  BookingController handles booking mutations.
-end note
+Service --> App : future Pending / Confirmed bookings, sorted by start
+App -> View : render(data and callbacks)
+View --> Player : upcoming bookings, quoted prices and states
 @enduml
