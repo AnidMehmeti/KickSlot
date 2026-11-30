@@ -1,65 +1,250 @@
 @startuml
-title KickSlot - create booking
-autonumber
-hide footbox
+title KickSlot - final class overview
+top to bottom direction
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
 
-actor Player
-boundary PlayerView as View
-control BookingController as Controller
-control BookingService as Service
-participant FacilityService as Facilities
-entity Pitch
-database BookingRepository as Repo
-entity Booking
+package "Application and views" {
+  class "main.js" as App <<module>> {
+    startApp()
+    refresh()
+  }
+  class DemoSession {
+    currentId
+    all()
+    current()
+    select(id)
+  }
+  class BookingController {
+    request(pitchId, start, end)
+    cancel(bookingId)
+    confirm(bookingId)
+    reject(bookingId)
+    run(action)
+  }
+  class PlayerView {
+    render(data)
+    run(action, successMessage)
+  }
+  class AdminBookingView {
+    render(data)
+    run(action, message)
+  }
+  class VenueView {
+    render(data)
+    run(action, message)
+  }
+  class PitchForm {
+    render(data)
+    run(action, successMessage)
+  }
+  class InboxView {
+    render(data)
+  }
+}
 
-Player -> View : select venue, pitch, start and end; submit
-note over View : Venue selection filters pitch choices.
-View -> Controller : request(pitchId, start, end)\nvia onRequest callback
-note over Controller : Gets player from session.current().
-Controller -> Service : createBooking(player, pitchId, start, end)
+package "Booking and State" {
+  class BookingService {
+    createBooking(player, pitchId, start, end)
+    getUpcomingBookings(player)
+    getManagedBookings(admin)
+    cancelBooking(player, bookingId)
+    confirmBooking(admin, bookingId)
+    rejectBooking(admin, bookingId)
+  }
+  class BookingRepository {
+    all()
+    save(booking)
+  }
+  class Booking {
+    id
+    playerId
+    pitchId
+    start
+    end
+    createdAt
+    totalCents
+    -state: BookingState
+    stateName <<getter>>
+    belongsTo(player)
+    overlaps(start, end)
+    blocksAvailability()
+    confirm(now)
+    reject()
+    cancel(now)
+    toJSON()
+    {static} fromJSON(record)
+  }
+  class BookingState <<State base>> {
+    name
+    blocksAvailability
+    confirm()
+    reject()
+    cancel()
+  }
+  class PendingState {
+    confirm(now, start)
+    reject()
+    cancel(now, start)
+  }
+  class ConfirmedState {
+    cancel(now, start)
+  }
+  class CancelledState
+  class RejectedState
+}
 
-note over Service
-  Checks player role, clock(), future start,
-  later end and same-day interval.
-  Invalid input raises an error before saving.
+package "Venues and pitches" {
+  class FacilityService {
+    getVenue(id)
+    getPitch(id)
+    getManagedVenues(admin)
+    createVenue(admin, details)
+    updateVenue(admin, id, details)
+    deactivate(admin, type, id)
+    reactivateVenue(admin, id)
+    reactivatePitch(admin, id)
+    deletePitch(admin, id)
+  }
+  class VenueRepository {
+    all()
+    find(id)
+    save(venue)
+  }
+  class Venue <<Composite>> {
+    id
+    name
+    address
+    adminId
+    active
+    deactivate()
+    reactivate()
+    toJSON()
+  }
+  class PitchService {
+    addPitch(admin, fields)
+    updatePitch(admin, pitchId, fields)
+  }
+  class PitchRepository {
+    all()
+    find(id)
+    save(pitch)
+    saveAll(pitches)
+    remove(id)
+  }
+  class PitchBuilder <<Builder>> {
+    withId(id)
+    withName(name)
+    withVenue(venueId)
+    withSurface(surface)
+    withIndoor(indoor)
+    withActive(active)
+    addHours(day, open, close)
+    addTier(day, start, end, hourlyCents)
+    build()
+  }
+  class Pitch <<Leaf>> {
+    id
+    name
+    venueId
+    surface
+    indoor
+    active
+    isOpenDuring(start, end)
+    calculatePrice(start, end)
+    deactivate()
+    reactivate()
+    toJSON()
+    {static} fromJSON(record)
+  }
+  class OpeningHoursEntry {
+    day
+    open
+    close
+    covers(day, start, end)
+  }
+  class PricingTier {
+    day
+    start
+    end
+    hourlyCents
+    covers(day, start, end)
+    quote(start, end)
+  }
+}
+
+package "Notifications" {
+  class NotificationSender <<base contract>> {
+    send(userId, message)
+  }
+  class InAppNotifier {
+    all()
+    forUser(userId)
+    send(userId, message)
+  }
+}
+
+App ..> DemoSession
+App ..> BookingController : constructs
+App ..> BookingService : queries lists
+App ..> PlayerView : renders
+App ..> AdminBookingView : renders
+App ..> VenueView : wires callbacks
+App ..> PitchForm : wires callbacks
+App ..> InboxView : renders
+App ..> InAppNotifier : reads current player's inbox
+
+PlayerView ..> BookingController : request / cancel callbacks
+AdminBookingView ..> BookingController : confirm / reject callbacks
+BookingController --> DemoSession : current actor
+BookingController --> BookingService : delegates
+BookingController ..> App : refresh callback
+
+BookingService --> BookingRepository
+BookingService --> FacilityService
+BookingService --> NotificationSender
+BookingRepository ..> Booking : restores / serializes
+BookingService ..> Booking : creates / operates on
+Booking "1" *-- "1" BookingState : current state
+BookingState <|-- PendingState
+BookingState <|-- ConfirmedState
+BookingState <|-- CancelledState
+BookingState <|-- RejectedState
+
+VenueView ..> FacilityService : callbacks wired by main.js
+PitchForm ..> PitchService : callbacks wired by main.js
+FacilityService --> VenueRepository
+FacilityService --> PitchRepository
+FacilityService --> BookingRepository : protects booking history
+VenueRepository --> PitchRepository : loads children by venueId
+VenueRepository ..> Venue : loads / saves
+Venue "1" *-- "0..*" Pitch : contained pitches
+PitchService --> FacilityService : venue ownership / activity
+PitchService --> PitchRepository
+PitchService ..> PitchBuilder : configures
+PitchBuilder ..> Pitch : builds
+PitchRepository ..> Pitch : restores / saves
+Pitch "1" *-- "1..*" OpeningHoursEntry
+Pitch "1" *-- "1..*" PricingTier
+Booking "0..*" --> "1" Pitch : pitchId
+
+NotificationSender <|-- InAppNotifier
+
+note bottom of DemoSession
+  current() returns a prepared account object:
+  { id, name, role }, role = player or admin.
+  Booking.playerId and Venue.adminId reference these IDs.
 end note
 
-Service -> Facilities : getPitch(pitchId)
-Facilities --> Service : pitch
-Service -> Facilities : getVenue(pitch.venueId)
-Facilities --> Service : venue
-note over Service : Checks both active flags.
-Service -> Pitch : isOpenDuring(start, end)
-Pitch --> Service : open / closed
-note over Service : A closed interval raises an error.
-Service -> Repo : all()
-Repo --> Service : restored Booking objects
+note bottom of Venue
+  Composite uses the shared JavaScript operations
+  deactivate() and reactivate() on Venue and Pitch.
+  Venue forwards each operation to its children.
+end note
 
-loop Until a conflicting booking is found
-  note over Service : Only checks bookings with this pitchId.
-  Service -> Booking : blocksAvailability()
-  opt booking blocks availability
-    Service -> Booking : overlaps(start, end)
-  end
-end
-
-alt conflicting booking
-  Service --> Controller : throw conflict error
-else slot free
-  Service -> Pitch : calculatePrice(start, end)
-  Pitch --> Service : totalCents (or throw for missing tier)
-  create participant "newBooking: Booking" as NewBooking
-  Service -> NewBooking : new Booking({id, playerId, pitchId,\nstart, end, createdAt, totalCents})
-  note right of NewBooking : Initial state is Pending.
-  Service -> Repo : save(newBooking)
-  Service --> Controller : newBooking
-end
-
-ref over View, Controller
-  Controller.run() finally calls main.js refresh().
-  main.js reloads data and renders the current screen.
-end ref
-
-Controller --> View : return booking or propagate error
-View --> Player : success message or readable error
+note bottom of BookingRepository
+  Repositories and InAppNotifier receive browser storage.
+  JSON preserves IDs, quoted cents and the state name.
+end note
 @enduml

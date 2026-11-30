@@ -55,4 +55,4 @@ note over App, View
   main.js performs this query and rendering.
   BookingController handles booking mutations.
 end note
-@endumld
+@enduml
