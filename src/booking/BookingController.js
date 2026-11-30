@@ -6,19 +6,27 @@ export class BookingController {
   }
 
   request(pitchId, start, end) {
-    return this.run(() => this.service.createBooking(this.session.current(), pitchId, start, end));
+    return this.run(() =>
+      this.service.createBooking(this.session.current(), pitchId, start, end),
+    );
   }
 
   cancel(bookingId) {
-    return this.run(() => this.service.cancelBooking(this.session.current(), bookingId));
+    return this.run(() =>
+      this.service.cancelBooking(this.session.current(), bookingId),
+    );
   }
 
   confirm(bookingId) {
-    return this.run(() => this.service.confirmBooking(this.session.current(), bookingId));
+    return this.run(() =>
+      this.service.confirmBooking(this.session.current(), bookingId),
+    );
   }
 
   reject(bookingId) {
-    return this.run(() => this.service.rejectBooking(this.session.current(), bookingId));
+    return this.run(() =>
+      this.service.rejectBooking(this.session.current(), bookingId),
+    );
   }
 
   run(action) {

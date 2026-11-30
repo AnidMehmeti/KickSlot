@@ -31,7 +31,8 @@ export class PitchRepository {
 
   remove(id) {
     const pitches = this.all();
-    if (!pitches.some(pitch => pitch.id === id)) throw new Error('Pitch not found.');
-    this.saveAll(pitches.filter(pitch => pitch.id !== id));
+    if (!pitches.some((pitch) => pitch.id === id))
+      throw new Error('Pitch not found.');
+    this.saveAll(pitches.filter((pitch) => pitch.id !== id));
   }
 }

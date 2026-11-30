@@ -1,11 +1,19 @@
 import { PendingState, stateFromName } from './BookingStates.js';
 
 function checkMinute(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
-    throw new Error('Expected a local date and time in YYYY-MM-DDTHH:mm format.');
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)
+  ) {
+    throw new Error(
+      'Expected a local date and time in YYYY-MM-DDTHH:mm format.',
+    );
   }
   const date = new Date(value + ':00Z');
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 16) !== value) {
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 16) !== value
+  ) {
     throw new Error('Invalid calendar date or time.');
   }
 }
@@ -22,13 +30,17 @@ export class Booking {
   constructor({ id, playerId, pitchId, start, end, createdAt, totalCents }) {
     for (const key of [id, playerId, pitchId]) {
       if (typeof key !== 'string' || key.trim() === '') {
-        throw new Error('Booking, player and pitch IDs must be nonempty strings.');
+        throw new Error(
+          'Booking, player and pitch IDs must be nonempty strings.',
+        );
       }
     }
     checkInterval(start, end);
     checkMinute(createdAt);
     if (!Number.isSafeInteger(totalCents) || totalCents < 0) {
-      throw new Error('The quoted price must be a nonnegative whole number of cents.');
+      throw new Error(
+        'The quoted price must be a nonnegative whole number of cents.',
+      );
     }
     this.id = id;
     this.playerId = playerId;
@@ -39,11 +51,17 @@ export class Booking {
     this.totalCents = totalCents;
   }
 
-  get stateName() { return this.#state.name; }
+  get stateName() {
+    return this.#state.name;
+  }
 
-  blocksAvailability() { return this.#state.blocksAvailability; }
+  blocksAvailability() {
+    return this.#state.blocksAvailability;
+  }
 
-  belongsTo(player) { return this.playerId === player.id; }
+  belongsTo(player) {
+    return this.playerId === player.id;
+  }
 
   overlaps(start, end) {
     checkInterval(start, end);
@@ -55,7 +73,9 @@ export class Booking {
     this.#state = this.#state.confirm(now, this.start);
   }
 
-  reject() { this.#state = this.#state.reject(); }
+  reject() {
+    this.#state = this.#state.reject();
+  }
 
   cancel(now) {
     checkMinute(now);
@@ -64,9 +84,14 @@ export class Booking {
 
   toJSON() {
     return {
-      id: this.id, playerId: this.playerId, pitchId: this.pitchId,
-      start: this.start, end: this.end, createdAt: this.createdAt,
-      totalCents: this.totalCents, stateName: this.stateName
+      id: this.id,
+      playerId: this.playerId,
+      pitchId: this.pitchId,
+      start: this.start,
+      end: this.end,
+      createdAt: this.createdAt,
+      totalCents: this.totalCents,
+      stateName: this.stateName,
     };
   }
 

@@ -1,5 +1,8 @@
 export class Venue {
-  constructor({ id, name, address = '', adminId, active = true }, pitches = []) {
+  constructor(
+    { id, name, address = '', adminId, active = true },
+    pitches = [],
+  ) {
     for (const value of [id, name, adminId]) {
       if (typeof value !== 'string' || !value.trim()) {
         throw new Error('Venue ID, name and administrator are required.');
@@ -13,7 +16,7 @@ export class Venue {
     this.address = address.trim();
     this.adminId = adminId;
     this.active = active;
-    this.pitches = pitches.filter(pitch => pitch.venueId === id);
+    this.pitches = pitches.filter((pitch) => pitch.venueId === id);
   }
 
   deactivate() {
@@ -28,8 +31,11 @@ export class Venue {
 
   toJSON() {
     return {
-      id: this.id, name: this.name, address: this.address,
-      adminId: this.adminId, active: this.active,
+      id: this.id,
+      name: this.name,
+      address: this.address,
+      adminId: this.adminId,
+      active: this.active,
     };
   }
 }

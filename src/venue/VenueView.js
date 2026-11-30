@@ -28,8 +28,18 @@ export class VenueView {
     this.status = root.querySelector('[role="status"]');
   }
 
-  render({ venues, selectedId, onSelect, onCreate, onUpdate, onDeactivate, onReactivateVenue, onReactivatePitch, onDeletePitch }) {
-    this.createForm.onsubmit = event => {
+  render({
+    venues,
+    selectedId,
+    onSelect,
+    onCreate,
+    onUpdate,
+    onDeactivate,
+    onReactivateVenue,
+    onReactivatePitch,
+    onDeletePitch,
+  }) {
+    this.createForm.onsubmit = (event) => {
       event.preventDefault();
       this.run(() => {
         onCreate({
@@ -39,34 +49,58 @@ export class VenueView {
         this.createForm.reset();
       }, 'Venue created. You can now add a pitch.');
     };
-    this.select.replaceChildren(...venues.map(venue => new Option(venue.name, venue.id)));
+    this.select.replaceChildren(
+      ...venues.map((venue) => new Option(venue.name, venue.id)),
+    );
     this.select.value = selectedId;
     this.select.onchange = () => onSelect(this.select.value);
-    const venue = venues.find(item => item.id === selectedId);
+    const venue = venues.find((item) => item.id === selectedId);
     this.form.hidden = !venue;
     this.deactivate.disabled = !venue || !venue.active;
     this.deactivate.hidden = !venue || !venue.active;
     this.reactivate.hidden = !venue || venue.active;
-    this.activity.textContent = venue ? (venue.active ? 'Active venue' : 'Inactive venue') : 'No managed venues.';
+    this.activity.textContent = venue
+      ? venue.active
+        ? 'Active venue'
+        : 'Inactive venue'
+      : 'No managed venues.';
     this.list.replaceChildren();
     if (!venue) return;
     this.form.elements.name.value = venue.name;
     this.form.elements.address.value = venue.address;
-    this.form.onsubmit = event => {
+    this.form.onsubmit = (event) => {
       event.preventDefault();
-      this.run(() => onUpdate(venue.id, {
-        name: this.form.elements.name.value,
-        address: this.form.elements.address.value,
-      }), 'Venue details saved.');
+      this.run(
+        () =>
+          onUpdate(venue.id, {
+            name: this.form.elements.name.value,
+            address: this.form.elements.address.value,
+          }),
+        'Venue details saved.',
+      );
     };
     this.deactivate.onclick = () => {
-      if (confirm(`Deactivate "${venue.name}" and all its pitches? New bookings will be blocked. Existing bookings will be kept.`)) {
-        this.run(() => onDeactivate('venue', venue.id), 'Venue and its pitches deactivated.');
+      if (
+        confirm(
+          `Deactivate "${venue.name}" and all its pitches? New bookings will be blocked. Existing bookings will be kept.`,
+        )
+      ) {
+        this.run(
+          () => onDeactivate('venue', venue.id),
+          'Venue and its pitches deactivated.',
+        );
       }
     };
     this.reactivate.onclick = () => {
-      if (confirm(`Reactivate "${venue.name}" and all its pitches? This also reopens pitches that were inactive before the venue was closed.`)) {
-        this.run(() => onReactivateVenue(venue.id), 'Venue and all its pitches reactivated.');
+      if (
+        confirm(
+          `Reactivate "${venue.name}" and all its pitches? This also reopens pitches that were inactive before the venue was closed.`,
+        )
+      ) {
+        this.run(
+          () => onReactivateVenue(venue.id),
+          'Venue and all its pitches reactivated.',
+        );
       }
     };
     for (const pitch of venue.pitches) {
@@ -74,19 +108,32 @@ export class VenueView {
       row.textContent = `${pitch.name} · ${pitch.active ? 'Active' : 'Inactive'} `;
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = pitch.active ? 'Deactivate pitch' : 'Reactivate pitch';
+      button.textContent = pitch.active
+        ? 'Deactivate pitch'
+        : 'Reactivate pitch';
       button.disabled = !pitch.active && !venue.active;
-      button.setAttribute('aria-label', `${pitch.active ? 'Deactivate' : 'Reactivate'} ${pitch.name}`);
-      button.onclick = () => this.run(
-        () => pitch.active ? onDeactivate('pitch', pitch.id) : onReactivatePitch(pitch.id),
-        pitch.active ? 'Pitch deactivated.' : 'Pitch reactivated.',
+      button.setAttribute(
+        'aria-label',
+        `${pitch.active ? 'Deactivate' : 'Reactivate'} ${pitch.name}`,
       );
+      button.onclick = () =>
+        this.run(
+          () =>
+            pitch.active
+              ? onDeactivate('pitch', pitch.id)
+              : onReactivatePitch(pitch.id),
+          pitch.active ? 'Pitch deactivated.' : 'Pitch reactivated.',
+        );
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = 'Delete pitch';
       remove.setAttribute('aria-label', `Delete ${pitch.name}`);
       remove.onclick = () => {
-        if (confirm(`Delete "${pitch.name}"? This is permanent and only allowed without booking history.`)) {
+        if (
+          confirm(
+            `Delete "${pitch.name}"? This is permanent and only allowed without booking history.`,
+          )
+        ) {
           this.run(() => onDeletePitch(pitch.id), 'Pitch deleted.');
         }
       };

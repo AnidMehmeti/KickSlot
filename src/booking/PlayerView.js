@@ -1,4 +1,7 @@
-const euros = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const euros = new Intl.NumberFormat('en-IE', {
+  style: 'currency',
+  currency: 'EUR',
+});
 
 export class PlayerView {
   constructor(root) {
@@ -19,21 +22,38 @@ export class PlayerView {
     this.list = root.querySelector('ul');
   }
 
-  render({ venues, pitches, bookings, onRequest, onCancel, allPitches = pitches }) {
+  render({
+    venues,
+    pitches,
+    bookings,
+    onRequest,
+    onCancel,
+    allPitches = pitches,
+  }) {
     const { venue, pitch, start, end } = this.form.elements;
     const previousVenue = venue.value;
     const previousPitch = pitch.value;
-    venue.replaceChildren(new Option('Choose a venue', ''), ...venues.map(v => new Option(v.name, v.id)));
+    venue.replaceChildren(
+      new Option('Choose a venue', ''),
+      ...venues.map((v) => new Option(v.name, v.id)),
+    );
     venue.disabled = venues.length === 0;
-    if (venues.some(v => v.id === previousVenue)) venue.value = previousVenue;
+    if (venues.some((v) => v.id === previousVenue)) venue.value = previousVenue;
     if (venues.length === 0) venue.options[0].text = 'No venues available';
 
     const showPitches = (selectedId = '') => {
-      const choices = pitches.filter(p => p.venueId === venue.value);
-      const prompt = !venue.value ? 'Choose a venue first' : choices.length ? 'Choose a pitch' : 'No pitches available';
-      pitch.replaceChildren(new Option(prompt, ''), ...choices.map(p => new Option(p.name, p.id)));
+      const choices = pitches.filter((p) => p.venueId === venue.value);
+      const prompt = !venue.value
+        ? 'Choose a venue first'
+        : choices.length
+          ? 'Choose a pitch'
+          : 'No pitches available';
+      pitch.replaceChildren(
+        new Option(prompt, ''),
+        ...choices.map((p) => new Option(p.name, p.id)),
+      );
       pitch.disabled = choices.length === 0;
-      if (choices.some(p => p.id === selectedId)) pitch.value = selectedId;
+      if (choices.some((p) => p.id === selectedId)) pitch.value = selectedId;
       this.form.querySelector('button').disabled = !pitch.value;
     };
     showPitches(previousPitch);
@@ -45,9 +65,12 @@ export class PlayerView {
       this.form.querySelector('button').disabled = !pitch.value;
     };
 
-    this.form.onsubmit = event => {
+    this.form.onsubmit = (event) => {
       event.preventDefault();
-      this.run(() => onRequest(pitch.value, start.value, end.value), 'Booking requested.');
+      this.run(
+        () => onRequest(pitch.value, start.value, end.value),
+        'Booking requested.',
+      );
     };
 
     this.list.replaceChildren();
@@ -57,14 +80,20 @@ export class PlayerView {
       this.list.append(empty);
     }
     for (const booking of bookings) {
-      const name = allPitches.find(p => p.id === booking.pitchId)?.name ?? booking.pitchId;
+      const name =
+        allPitches.find((p) => p.id === booking.pitchId)?.name ??
+        booking.pitchId;
       const row = document.createElement('li');
       row.textContent = `${name} · ${booking.start.replace('T', ' ')}–${booking.end.slice(11)} · ${euros.format(booking.totalCents / 100)} · ${booking.stateName} `;
       const cancel = document.createElement('button');
       cancel.type = 'button';
       cancel.textContent = 'Cancel';
-      cancel.setAttribute('aria-label', `Cancel ${name} booking at ${booking.start}`);
-      cancel.onclick = () => this.run(() => onCancel(booking.id), 'Booking cancelled.');
+      cancel.setAttribute(
+        'aria-label',
+        `Cancel ${name} booking at ${booking.start}`,
+      );
+      cancel.onclick = () =>
+        this.run(() => onCancel(booking.id), 'Booking cancelled.');
       row.append(cancel);
       this.list.append(row);
     }
